@@ -1,0 +1,533 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>رحلة المعلم الرقمي</title>
+<style>
+body{font-family:Tahoma,Arial,sans-serif;margin:0;background:#eef6ff;color:#123}
+.screen{display:none;padding:24px;max-width:1100px;margin:auto}
+.active{display:block}
+h1,h2{text-align:center}
+.card{background:#fff;border-radius:18px;padding:22px;box-shadow:0 8px 24px rgba(0,0,0,.08);margin-top:18px}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+input,button{padding:12px 14px;border-radius:12px;border:1px solid #cdd}
+button{background:#1d8f6a;color:#fff;border:none;font-weight:700;cursor:pointer}
+button:hover{filter:brightness(.95)}
+.choice{display:block;width:100%;text-align:right;margin-top:10px;background:#f5fbff;color:#123;border:1px solid #cfe3ff}
+.choice.correct{background:#d9ffe8;border-color:#58c27d}
+.choice.wrong{background:#ffe1e1;border-color:#e07a7a}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.badge{background:#fff;border-radius:999px;padding:8px 14px;box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.progress{height:14px;background:#dbe8f7;border-radius:999px;overflow:hidden;margin-top:16px}
+.progress>div{height:100%;width:0;background:linear-gradient(90deg,#2196f3,#21cb8b)}
+.timer{font-size:28px;font-weight:800;color:#0a5}
+.station{font-size:18px;font-weight:700;color:#256}
+.center{text-align:center}
+.hidden{display:none}
+.match-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.match-item,.match-target{padding:14px;border-radius:12px;background:#f7fbff;border:1px dashed #9ec5ff}
+.match-target select{width:100%;margin-top:8px}
+.order-list{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.order-item{background:#f7fbff;border:1px solid #cfe3ff;border-radius:12px;padding:12px;display:flex;justify-content:space-between;align-items:center}
+.flip-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-top:16px}
+.flip-card{perspective:1000px;height:120px;cursor:pointer}
+.flip-inner{position:relative;width:100%;height:100%;transition:transform .6s;transform-style:preserve-3d}
+.flip-card.flipped .flip-inner{transform:rotateY(180deg)}
+.flip-face{position:absolute;inset:0;border-radius:14px;display:flex;align-items:center;justify-content:center;padding:12px;backface-visibility:hidden;font-weight:700}
+.flip-front{background:#1d8f6a;color:#fff}
+.flip-back{background:#fff;border:1px solid #cfe3ff;transform:rotateY(180deg)}
+.wheel-wrap{display:flex;justify-content:center;margin:18px 0}
+#wheel{transition:transform 4s cubic-bezier(.17,.67,.2,1)}
+.result{margin-top:12px;padding:12px;border-radius:12px;background:#eefaf3;border:1px solid #8ad1a7}
+table{width:100%;border-collapse:collapse;background:#fff}
+th,td{padding:12px;border-bottom:1px solid #e6eef8;text-align:center}
+.confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.confetti span{position:absolute;top:-20px;width:10px;height:18px;opacity:.8;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg);opacity:1}}
+.footer{text-align:center;color:#567;margin-top:18px}
+</style>
+</head>
+<body>
+<div id="confetti" class="confetti hidden"></div>
+
+<section id="welcome" class="screen active">
+  <h1>🎓 رحلة المعلم الرقمي</h1>
+  <div class="card center">
+    <p>لعبة افتتاحية لبرنامج <b>مهارات التدريس الفعّال في العصر الرقمي</b></p>
+    <p>أدخل أسماء الفرق ثم ابدأ المنافسة.</p>
+    <div class="row" style="justify-content:center">
+      <input id="team1" placeholder="الفريق الأول">
+      <input id="team2" placeholder="الفريق الثاني">
+      <input id="team3" placeholder="الفريق الثالث">
+    </div>
+    <button id="startBtn">ابدأ اللعبة</button>
+  </div>
+</section>
+
+<section id="game" class="screen">
+  <div class="topbar">
+    <div class="badge" id="teamBadge">الفريق: -</div>
+    <div class="badge station" id="stationBadge">المحطة 1 / 10</div>
+    <div class="badge timer" id="timer">20</div>
+  </div>
+  <div class="progress"><div id="bar"></div></div>
+
+  <div class="card">
+    <h2 id="qTitle"></h2>
+    <p id="qText"></p>
+
+    <div id="choices"></div>
+
+    <div id="matchArea" class="hidden"></div>
+
+    <div id="orderArea" class="hidden"></div>
+
+    <div id="flipArea" class="hidden"></div>
+
+    <div id="wheelArea" class="hidden center">
+      <div class="wheel-wrap">
+        <svg id="wheel" width="260" height="260" viewBox="0 0 260 260" aria-label="عجلة الحظ">
+          <g transform="translate(130,130)">
+            <path d="M0 0 L0 -110 A110 110 0 0 1 104 -35 Z" fill="#4fc3f7"></path>
+            <path d="M0 0 L104 -35 A110 110 0 0 1 64 89 Z" fill="#81c784"></path>
+            <path d="M0 0 L64 89 A110 110 0 0 1 -64 89 Z" fill="#ffd54f"></path>
+            <path d="M0 0 L-64 89 A110 110 0 0 1 -104 -35 Z" fill="#ff8a65"></path>
+            <path d="M0 0 L-104 -35 A110 110 0 0 1 0 -110 Z" fill="#9575cd"></path>
+            <circle r="18" fill="#ffffff" stroke="#d7e3f7"></circle>
+          </g>
+        </svg>
+      </div>
+      <button id="spinBtn">🎡 أدر العجلة</button>
+      <div id="wheelResult" class="result hidden"></div>
+    </div>
+
+    <div id="feedback" class="result hidden"></div>
+
+    <div class="center" style="margin-top:18px">
+      <button id="nextBtn" class="hidden">السؤال التالي</button>
+    </div>
+  </div>
+</section>
+
+<section id="end" class="screen">
+  <h1>🏆 لوحة ترتيب الفرق</h1>
+  <div class="card">
+    <table>
+      <thead><tr><th>الترتيب</th><th>الفريق</th><th>النقاط</th></tr></thead>
+      <tbody id="rankBody"></tbody>
+    </table>
+  </div>
+  <div class="card center">
+    <h2>🎉 مرحبًا بكم في برنامج مهارات التدريس الفعّال في العصر الرقمي</h2>
+    <button id="restartBtn">إعادة اللعب</button>
+  </div>
+</section>
+
+<script>
+const questions = [
+  {type:'mcq', title:'المحطة 1: التدريس الفعال', text:'أي مما يلي يُعد عنصرًا أساسيًا في التدريس الفعّال؟', choices:['الشرح المستمر دون مشاركة','تفاعل المتعلمين مع الدرس','الاعتماد على الحفظ فقط','إلغاء التقويم'], answer:1, feedback:'التفاعل يجعل المتعلم مشاركًا نشطًا.'},
+  {type:'truefalse', title:'المحطة 2: التعلم النشط', text:'التعلم النشط يعني أن يكون المتعلم مشاركًا في الأنشطة التعليمية.', choices:['صح','خطأ'], answer:0, feedback:'التعلم النشط يقوم على المشاركة والتفاعل.'},
+  {type:'match', title:'المحطة 3: طابق المفهوم', text:'اختر الوصف المناسب لكل مفهوم.', pairs:[['نواتج التعلم','ما يتوقع أن يحققه المتعلم'],['الأهداف السلوكية','صياغة قابلة للملاحظة والقياس'],['التقويم','جمع معلومات للحكم على التعلم']], feedback:'أحسنت! تمّت المطابقة بنجاح.'},
+  {type:'order', title:'المحطة 4: رتّب خطوات التخطيط', text:'رتّب الخطوات من البداية إلى النهاية.', items:['تحديد الأهداف','اختيار الاستراتيجيات','تنفيذ الدرس','تقويم التعلم'], answer:['تحديد الأهداف','اختيار الاستراتيجيات','تنفيذ الدرس','تقويم التعلم'], feedback:'هذا هو التسلسل المنطقي للتخطيط.'},
+  {type:'flip', title:'المحطة 5: اكشف البطاقة الصحيحة', text:'اختر البطاقة التي تمثل أداة من أدوات الذكاء الاصطناعي في التعليم.', cards:[['سبورة طباشير',false],['مساعد ذكي للتعلم',true],['دفتر ورقي',false],['جرس المدرسة',false]], feedback:'المساعد الذكي مثال مباشر على أدوات الذكاء الاصطناعي.'},
+  {type:'mcq', title:'المحطة 6: نواتج التعلم', text:'الصياغة الأفضل لناتج تعلم هي:', choices:['أن يعرف الطالب الموضوع','أن يشرح الطالب خطوات التجربة بدقة','أن يحب الطالب المادة','أن يستمتع الطالب بالحصة'], answer:1, feedback:'الفعل القابل للملاحظة والقياس هو الأفضل.'},
+  {type:'wheel', title:'المحطة 7: عجلة الحظ', text:'أدر العجلة ثم أجب عن السؤال الذي يظهر.', prompts:[{label:'سؤال 1', text:'اذكر فائدة واحدة لاستخدام التقنية في التعليم.', answer:'زيادة التفاعل أو تنويع الأنشطة أو الوصول السريع للمعلومات.'},{label:'سؤال 2', text:'اذكر استراتيجية تعلم نشط واحدة.', answer:'العصف الذهني أو التعلم التعاوني أو لعب الأدوار.'},{label:'سؤال 3', text:'اذكر أداة رقمية يمكن استخدامها في الصف.', answer:'منصات الاختبارات أو العروض التفاعلية أو أدوات التعاون.'},{label:'سؤال 4', text:'لماذا نستخدم التقويم أثناء التعلم؟', answer:'لمتابعة تقدم المتعلمين وتحسين التدريس.'},{label:'سؤال 5', text:'ما أهمية تحديد الأهداف قبل الدرس؟', answer:'لتوجيه الأنشطة والتقويم وتحقيق نواتج التعلم.'}], feedback:'إجابة رائعة!'},
+  {type:'image', title:'المحطة 8: سؤال صورة', text:'ما المهارة التي توضحها الصورة؟', image:'💬👥', choices:['التعلم التعاوني','الحفظ الفردي','النسخ من السبورة','الاختبار النهائي'], answer:0, feedback:'الصورة تشير إلى العمل والتفاعل الجماعي.'},
+  {type:'mcq', title:'المحطة 9: الأهداف السلوكية', text:'أي فعل يصلح في هدف سلوكي قابل للقياس؟', choices:['يفهم','يدرك','يكتب','يتخيل'], answer:2, feedback:'يكتب فعل يمكن ملاحظته وقياسه.'},
+  {type:'truefalse', title:'المحطة 10: الذكاء الاصطناعي', text:'يمكن استخدام الذكاء الاصطناعي لتوليد أسئلة وأنشطة تعليمية.', choices:['صح','خطأ'], answer:0, feedback:'نعم، يمكنه دعم إعداد الأنشطة والأسئلة.'}
+];
+
+let teams = [];
+let scores = {};
+let currentTeam = 0;
+let currentQuestion = 0;
+let timer = null;
+let timeLeft = 20;
+
+const screens = {
+  welcome: document.getElementById('welcome'),
+  game: document.getElementById('game'),
+  end: document.getElementById('end')
+};
+
+const qTitle = document.getElementById('qTitle');
+const qText = document.getElementById('qText');
+const choicesDiv = document.getElementById('choices');
+const feedback = document.getElementById('feedback');
+const nextBtn = document.getElementById('nextBtn');
+const timerEl = document.getElementById('timer');
+const teamBadge = document.getElementById('teamBadge');
+const stationBadge = document.getElementById('stationBadge');
+const bar = document.getElementById('bar');
+
+function showScreen(name){
+  Object.values(screens).forEach(s => s.classList.remove('active'));
+  screens[name].classList.add('active');
+}
+
+function currentTeamName(){
+  return teams[currentTeam];
+}
+
+function updateTop(){
+  teamBadge.textContent = 'الفريق: ' + currentTeamName();
+  stationBadge.textContent = 'المحطة ' + (currentQuestion+1) + ' / ' + questions.length;
+  bar.style.width = ((currentQuestion)/questions.length*100) + '%';
+}
+
+function beep(freq=660, duration=120){
+  try{
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.frequency.value = freq;
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration/1000);
+    osc.stop(ctx.currentTime + duration/1000);
+  }catch(e){}
+}
+
+function startTimer(){
+  clearInterval(timer);
+  timeLeft = 20;
+  timerEl.textContent = timeLeft;
+  timer = setInterval(() => {
+    timeLeft--;
+    timerEl.textContent = timeLeft;
+    if(timeLeft <= 0){
+      clearInterval(timer);
+      showFeedback(false, 'انتهى الوقت ⏰');
+    }
+  },1000);
+}
+
+function showFeedback(correct, text){
+  feedback.classList.remove('hidden');
+  feedback.textContent = text;
+  nextBtn.classList.remove('hidden');
+  clearInterval(timer);
+  if(correct){
+    scores[currentTeamName()]++;
+    beep(880,160);
+  }else{
+    beep(220,220);
+  }
+}
+
+function clearAreas(){
+  choicesDiv.innerHTML = '';
+  feedback.classList.add('hidden');
+  nextBtn.classList.add('hidden');
+  document.getElementById('matchArea').classList.add('hidden');
+  document.getElementById('orderArea').classList.add('hidden');
+  document.getElementById('flipArea').classList.add('hidden');
+  document.getElementById('wheelArea').classList.add('hidden');
+}
+
+function loadQuestion(){
+  if(currentQuestion >= questions.length){
+    endGame();
+    return;
+  }
+
+  clearAreas();
+  updateTop();
+  startTimer();
+
+  const q = questions[currentQuestion];
+  qTitle.textContent = q.title;
+  qText.textContent = q.text;
+
+  if(q.type === 'mcq' || q.type === 'truefalse' || q.type === 'image'){
+    if(q.type === 'image'){
+      const img = document.createElement('div');
+      img.style.fontSize = '64px';
+      img.style.textAlign = 'center';
+      img.style.margin = '10px 0';
+      img.textContent = q.image;
+      choicesDiv.appendChild(img);
+    }
+
+    q.choices.forEach((c,i)=>{
+      const btn = document.createElement('button');
+      btn.className = 'choice';
+      btn.textContent = c;
+      btn.onclick = () => {
+        if(i === q.answer){
+          btn.classList.add('correct');
+          showFeedback(true, '✔ ' + q.feedback);
+        }else{
+          btn.classList.add('wrong');
+          showFeedback(false, '✖ ' + q.feedback);
+        }
+        [...choicesDiv.querySelectorAll('button')].forEach(b=>b.disabled=true);
+      };
+      choicesDiv.appendChild(btn);
+    });
+  }
+
+  if(q.type === 'match'){
+    const area = document.getElementById('matchArea');
+    area.classList.remove('hidden');
+
+    const grid = document.createElement('div');
+    grid.className = 'match-grid';
+
+    const concepts = q.pairs.map(p=>p[0]);
+    const defs = q.pairs.map(p=>p[1]);
+
+    concepts.forEach((concept, idx) => {
+      const left = document.createElement('div');
+      left.className = 'match-item';
+      left.textContent = concept;
+
+      const right = document.createElement('div');
+      right.className = 'match-target';
+
+      const label = document.createElement('div');
+      label.textContent = 'اختر الوصف المناسب:';
+
+      const select = document.createElement('select');
+      defs.forEach(d => {
+        const op = document.createElement('option');
+        op.value = d;
+        op.textContent = d;
+        select.appendChild(op);
+      });
+
+      right.appendChild(label);
+      right.appendChild(select);
+
+      grid.appendChild(left);
+      grid.appendChild(right);
+    });
+
+    const check = document.createElement('button');
+    check.textContent = 'تحقق من الإجابات';
+    check.style.marginTop = '16px';
+    check.onclick = () => {
+      const selects = [...grid.querySelectorAll('select')];
+      const ok = selects.every((s,i)=>s.value===q.pairs[i][1]);
+      showFeedback(ok, ok ? '✔ ' + q.feedback : '✖ حاول مرة أخرى.');
+      check.disabled = true;
+    };
+
+    area.appendChild(grid);
+    area.appendChild(check);
+  }
+
+  if(q.type === 'order'){
+    const area = document.getElementById('orderArea');
+    area.classList.remove('hidden');
+
+    let items = q.items.slice().sort(()=>Math.random()-0.5);
+
+    const list = document.createElement('div');
+    list.className = 'order-list';
+
+    function render(){
+      list.innerHTML = '';
+      items.forEach((item, idx) => {
+        const row = document.createElement('div');
+        row.className = 'order-item';
+
+        const text = document.createElement('span');
+        text.textContent = item;
+
+        const controls = document.createElement('div');
+
+        const up = document.createElement('button');
+        up.textContent = '↑';
+        up.onclick = () => {
+          if(idx>0){
+            [items[idx-1], items[idx]] = [items[idx], items[idx-1]];
+            render();
+          }
+        };
+
+        const down = document.createElement('button');
+        down.textContent = '↓';
+        down.onclick = () => {
+          if(idx < items.length-1){
+            [items[idx+1], items[idx]] = [items[idx], items[idx+1]];
+            render();
+          }
+        };
+
+        controls.appendChild(up);
+        controls.appendChild(down);
+
+        row.appendChild(text);
+        row.appendChild(controls);
+        list.appendChild(row);
+      });
+    }
+
+    render();
+
+    const check = document.createElement('button');
+    check.textContent = 'تحقق من الترتيب';
+    check.style.marginTop = '16px';
+    check.onclick = () => {
+      const ok = JSON.stringify(items) === JSON.stringify(q.answer);
+      showFeedback(ok, ok ? '✔ ' + q.feedback : '✖ الترتيب غير صحيح.');
+      check.disabled = true;
+    };
+
+    area.appendChild(list);
+    area.appendChild(check);
+  }
+
+  if(q.type === 'flip'){
+    const area = document.getElementById('flipArea');
+    area.classList.remove('hidden');
+
+    const grid = document.createElement('div');
+    grid.className = 'flip-grid';
+
+    q.cards.forEach(([label, good]) => {
+      const card = document.createElement('div');
+      card.className = 'flip-card';
+
+      const inner = document.createElement('div');
+      inner.className = 'flip-inner';
+
+      const front = document.createElement('div');
+      front.className = 'flip-face flip-front';
+      front.textContent = '🎴 اضغط للكشف';
+
+      const back = document.createElement('div');
+      back.className = 'flip-face flip-back';
+      back.textContent = label;
+
+      inner.appendChild(front);
+      inner.appendChild(back);
+      card.appendChild(inner);
+
+      card.onclick = () => {
+        card.classList.add('flipped');
+        setTimeout(() => {
+          showFeedback(good, good ? '✔ ' + q.feedback : '✖ ليست الإجابة الصحيحة.');
+          [...grid.children].forEach(c => c.style.pointerEvents='none');
+        }, 450);
+      };
+
+      grid.appendChild(card);
+    });
+
+    area.appendChild(grid);
+  }
+
+  if(q.type === 'wheel'){
+    const area = document.getElementById('wheelArea');
+    area.classList.remove('hidden');
+
+    const wheel = document.getElementById('wheel');
+    const spinBtn = document.getElementById('spinBtn');
+    const result = document.getElementById('wheelResult');
+
+    result.classList.add('hidden');
+    result.innerHTML = '';
+
+    spinBtn.disabled = false;
+
+    spinBtn.onclick = () => {
+      spinBtn.disabled = true;
+
+      const sectors = q.prompts.length;
+      const index = Math.floor(Math.random()*sectors);
+      const anglePer = 360 / sectors;
+      const rotation = 360*5 + (360 - index*anglePer - anglePer/2);
+
+      wheel.style.transform = 'rotate(' + rotation + 'deg)';
+
+      setTimeout(() => {
+        const prompt = q.prompts[index];
+        result.classList.remove('hidden');
+        result.innerHTML = '<b>' + prompt.label + '</b><br><br>' + prompt.text + '<br><br><b>إجابة نموذجية:</b> ' + prompt.answer;
+
+        const answerBtn = document.createElement('button');
+        answerBtn.textContent = 'تمت الإجابة بنجاح';
+        answerBtn.style.marginTop = '12px';
+        answerBtn.onclick = () => {
+          showFeedback(true, '✔ ' + q.feedback);
+          answerBtn.disabled = true;
+        };
+
+        result.appendChild(document.createElement('br'));
+        result.appendChild(answerBtn);
+      }, 4200);
+    };
+  }
+}
+
+nextBtn.onclick = () => {
+  currentQuestion++;
+  currentTeam = (currentTeam + 1) % teams.length;
+  loadQuestion();
+};
+
+function endGame(){
+  clearInterval(timer);
+  showScreen('end');
+
+  const body = document.getElementById('rankBody');
+  body.innerHTML = '';
+
+  const ranking = Object.entries(scores).sort((a,b)=>b[1]-a[1]);
+
+  ranking.forEach((r,i)=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${i+1}</td><td>${r[0]}</td><td>${r[1]}</td>`;
+    body.appendChild(tr);
+  });
+
+  launchConfetti();
+  beep(880,180);
+  setTimeout(()=>beep(988,180),220);
+  setTimeout(()=>beep(1175,260),440);
+}
+
+function launchConfetti(){
+  const box = document.getElementById('confetti');
+  box.innerHTML = '';
+  box.classList.remove('hidden');
+
+  for(let i=0;i<80;i++){
+    const s = document.createElement('span');
+    s.style.left = Math.random()*100 + 'vw';
+    s.style.background = `hsl(${Math.random()*360},90%,60%)`;
+    s.style.animationDuration = (3 + Math.random()*3) + 's';
+    s.style.transform = `rotate(${Math.random()*360}deg)`;
+    box.appendChild(s);
+  }
+
+  setTimeout(()=>box.classList.add('hidden'),7000);
+}
+
+document.getElementById('startBtn').onclick = () => {
+  teams = [
+    document.getElementById('team1').value || 'الفريق الأول',
+    document.getElementById('team2').value || 'الفريق الثاني',
+    document.getElementById('team3').value || 'الفريق الثالث'
+  ];
+
+  scores = {};
+  teams.forEach(t=>scores[t]=0);
+
+  currentTeam = 0;
+  currentQuestion = 0;
+
+  showScreen('game');
+  loadQuestion();
+};
+
+document.getElementById('restartBtn').onclick = () => location.reload();
+</script>
+</body>
+</html>
